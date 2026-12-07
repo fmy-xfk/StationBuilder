@@ -424,19 +424,22 @@ public class RailGenerator {
         }
     }
 
-    private static void clearBlock(ServerWorld world, BlockPos pos, boolean includeCatenary) {
+    private static void clearBlock(ServerWorld world, BlockPos pos, boolean includeCatenary, PlayerEntity player) {
         if (isCatenary(world, pos)) {
             if (!includeCatenary) {
                 return;
             }
             BlockState state = world.getBlockState(pos);
-            state.getBlock().onBreak(world, pos, state, null);
+            // Some modded blocks (e.g. Electro Energetics devices) dereference
+            // the breaking player, so never pass null here.
+            state.getBlock().onBreak(world, pos, state, player);
         }
         world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
     }
 
     private static void clearHeights(Vec3d center, Vec3d normal, ServerWorld world, RailBuilderConfig config,
-                                     boolean isLeftest, boolean isRightest, boolean clearCatenary) {
+                                     boolean isLeftest, boolean isRightest, boolean clearCatenary,
+                                     PlayerEntity player) {
         double halfWidth = config.ballastTopWidth / 2.0 + EPS;
         int baseY = (int) Math.floor(center.y);
         if (config.clearFullHeight) {
@@ -459,7 +462,7 @@ public class RailGenerator {
                 for (var block : blockXZs) {
                     var pos = new BlockPos(block.x(), blockY, block.z());
                     if (!isRailNode(world, pos)) {
-                        clearBlock(world, pos, clearCatenary);
+                        clearBlock(world, pos, clearCatenary, player);
                     }
                 }
             }
@@ -474,7 +477,7 @@ public class RailGenerator {
                 for(var block: blockXZs) {
                     var pos = new BlockPos(block.x(), blockY, block.z());
                     if (!isRailNode(world, pos)) {
-                        clearBlock(world, pos, clearCatenary);
+                        clearBlock(world, pos, clearCatenary, player);
                     }
                 }
             }
@@ -504,7 +507,8 @@ public class RailGenerator {
 
     private static void buildUpDown(
             Vec3d center, Vec3d normal, ServerWorld world, RailBuilderConfig config, boolean clearCatenary,
-            BuildingMode.Up ubm, BuildingMode.Down dbm, boolean isLeftest, boolean isRightest, boolean pillar
+            BuildingMode.Up ubm, BuildingMode.Down dbm, boolean isLeftest, boolean isRightest, boolean pillar,
+            PlayerEntity player
     ) {
         double EPS = 1e-6;
         double halfBallastWidth = config.ballastTopWidth / 2.0 + EPS;
@@ -536,7 +540,7 @@ public class RailGenerator {
                     world.setBlockState(pos, CommonUtil.getBlockState(config.ballastBlock), 3);
                     var posU = new BlockPos(x, blockY, z);
                     if (!isRailNode(world, posU)) {
-                        clearBlock(world, posU, clearCatenary);
+                        clearBlock(world, posU, clearCatenary, player);
                     }
                 }
                 if (pillar) {
@@ -581,7 +585,7 @@ public class RailGenerator {
                     for(int y = 0; y < config.tunnelHeight; y++) {
                         BlockPos airPos = new BlockPos(x, blockY + y, z);
                         if (!isRailNode(world, airPos)) {
-                            clearBlock(world, airPos, clearCatenary);
+                            clearBlock(world, airPos, clearCatenary, player);
                         }
                     }
                 }
@@ -741,7 +745,7 @@ public class RailGenerator {
                 var center = tuple.get(0);
                 var normal = tuple.get(2);
                 if (thisUbm == BuildingMode.Up.Clear) {
-                    clearHeights(center, normal, world, config, isLeftest[i], isRightest[i], j > 1);
+                    clearHeights(center, normal, world, config, isLeftest[i], isRightest[i], j > 1, player);
                 }
             }
         }
@@ -756,7 +760,7 @@ public class RailGenerator {
                 var center = tuple.get(0);
                 var normal = tuple.get(2);
                 buildUpDown(center, normal, world, config, j > 1,
-                        thisUbm, thisDbm, isLeftest[i], isRightest[i], pillar[j]);
+                        thisUbm, thisDbm, isLeftest[i], isRightest[i], pillar[j], player);
                 if (thisDbm == BuildingMode.Down.ThickBallast) {
                     buildThickerBallast(center, normal, world, config, isLeftest[i], isRightest[i]);
                 }
